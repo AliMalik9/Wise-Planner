@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wise Daily Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        wise: {
+                            green: '#9FE870',     
+                            dark: '#163300',      
+                            bg: '#F2F5F7',        
+                            border: '#E2E6E8',
+                            muted: '#5D7067'
+                        }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: theme('colors.wise.bg'); color: theme('colors.wise.dark'); }
+        
+        .wise-input {
+            width: 100%;
+            background-color: #ffffff;
+            border: 1px solid theme('colors.wise.border');
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: theme('colors.wise.dark');
+            transition: all 0.2s ease;
+            outline: none;
+        }
+        .wise-input:focus {
+            border-color: theme('colors.wise.dark');
+            box-shadow: 0 0 0 1px theme('colors.wise.dark');
+        }
+
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 100%;
+            height: 36px;
+            border-radius: 8px;
+            cursor: pointer;
+            padding: 0;
+            background: none;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: 1px solid theme('colors.wise.border'); border-radius: 8px; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: theme('colors.wise.border'); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: theme('colors.wise.muted'); }
+    </style>
+</head>
+<body class="flex flex-col lg:flex-row h-screen overflow-hidden antialiased">
+
+    <aside class="w-full lg:w-[360px] bg-white border-r border-wise-border flex flex-col h-full z-10 shadow-sm shrink-0">
+        
+        <div class="px-6 pt-8 pb-4">
+            <h1 class="text-2xl font-extrabold tracking-tight text-wise-dark">Daily Planner</h1>
+            <p class="text-wise-muted text-sm mt-1 font-medium">Full Day, 12-Hour Format</p>
+            
+            <div class="flex gap-2 mt-4">
+                <button onclick="loadTemplate()" class="flex-1 text-xs font-bold bg-wise-bg text-wise-dark py-2.5 rounded-lg hover:bg-wise-border transition-colors">Load Template</button>
+                <button onclick="clearAll()" class="flex-1 text-xs font-bold bg-red-50 text-red-600 py-2.5 rounded-lg hover:bg-red-100 transition-colors">Clear All</button>
+            </div>
+        </div>
+
+        <div id="activityList" class="flex-1 overflow-y-auto px-6 space-y-4 pb-4">
+            </div>
+
+        <div class="p-6 border-t border-wise-border bg-white flex flex-col gap-3">
+            <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-wise-muted uppercase tracking-wider">Total Time</span>
+                <span id="totalHours" class="text-sm font-extrabold text-wise-dark">0 / 24 hrs</span>
+            </div>
+            
+            <button onclick="addActivity()" class="w-full bg-wise-green text-wise-dark font-bold py-3.5 rounded-xl hover:bg-[#8CE159] active:scale-[0.98] transition-all flex justify-center items-center gap-2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Add activity
+            </button>
+            
+            <button onclick="exportClock()" class="w-full bg-transparent text-wise-dark border-2 border-wise-border font-bold py-3.5 rounded-xl hover:border-wise-dark active:scale-[0.98] transition-all">
+                Download image
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex items-center justify-center p-4 lg:p-8 relative bg-[#F2F5F7] overflow-hidden">
+        <div class="absolute inset-0 bg-[radial-gradient(#E2E6E8_1px,transparent_1px)] [background-size:24px_24px] opacity-60"></div>
+        
+        <div class="relative w-full h-full max-h-[90vh] flex items-center justify-center">
+            <canvas id="clockCanvas" width="1600" height="1600" class="w-auto h-auto max-w-full max-h-full object-contain drop-shadow-2xl"></canvas>
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('clockCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let activities = [];
+
+        function timeToFloat(timeStr) {
+            if (!timeStr) return 0;
+            const [h, m] = timeStr.split(':');
+            return parseInt(h) + (parseInt(m) / 60);
+        }
+
+        function loadTemplate() {
+            activities = [
+                { start: '22:00', end: '06:30', color: '#E2E6E8', label: 'Sleep' },
+                { start: '09:00', end: '12:30', color: '#9FE870', label: 'Deep Work' },
+                { start: '14:00', end: '17:00', color: '#163300', label: 'Projects' }
+            ];
+            renderUI();
+        }
+
+        function clearAll() {
+            activities = [];
+            renderUI();
+        }
+
+        function calculateTotalHours() {
+            let total = 0;
+            activities.forEach(a => {
+                let s = timeToFloat(a.start);
+                let e = timeToFloat(a.end);
+                let duration = e - s;
+                if (duration < 0) duration += 24; 
+                total += duration;
+            });
+            document.getElementById('totalHours').innerText = `${total.toFixed(1)} / 24 hrs`;
+            document.getElementById('totalHours').style.color = total > 24 ? '#E52A2A' : '#163300';
+        }
+
+        function drawClock() {
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const r = 750; 
+            const bezelWidth = 120; 
+            const sliceRadius = r - bezelWidth;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Base Clock Face
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            // 2. Draw Activity Slices
+            activities.forEach(act => {
+                let startFloat = timeToFloat(act.start);
+                let endFloat = timeToFloat(act.end);
+                
+                let duration = endFloat - startFloat;
+                if (duration < 0) duration += 24;
+
+                let startAngle = (startFloat / 24) * 2 * Math.PI - (0.5 * Math.PI);
+                let endAngle = startAngle + (duration / 24) * 2 * Math.PI;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, sliceRadius, startAngle, endAngle);
+                ctx.fillStyle = act.color;
+                ctx.fill();
+
+                // Draw Labels
+                ctx.save();
+                const midAngle = startAngle + ((endAngle - startAngle) / 2);
+                const dist = sliceRadius * 0.65; 
+                
+                ctx.translate(cx + Math.cos(midAngle) * dist, cy + Math.sin(midAngle) * dist);
+                
+                let rotAngle = midAngle;
+                let normalizedAngle = ((rotAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+                if (normalizedAngle > Math.PI/2 && normalizedAngle < 3*Math.PI/2) {
+                    rotAngle += Math.PI;
+                }
+                ctx.rotate(rotAngle); 
+                
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                const hex = act.color.replace('#', '');
+                const rVal = parseInt(hex.substr(0, 2), 16);
+                const gVal = parseInt(hex.substr(2, 2), 16);
+                const bVal = parseInt(hex.substr(4, 2), 16);
+                const yiq = ((rVal * 299) + (gVal * 587) + (bVal * 114)) / 1000;
+                ctx.fillStyle = (yiq >= 128) ? '#163300' : '#ffffff';
+
+                ctx.font = '800 42px Inter, sans-serif';
+                ctx.fillText(act.label, 0, 0);
+                ctx.restore();
+            });
+
+            // 3. Inner Border
+            ctx.beginPath();
+            ctx.arc(cx, cy, sliceRadius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#163300';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 4. Outer Border
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#163300';
+            ctx.lineWidth = 12;
+            ctx.stroke();
+
+            // 5. Ticks & 12-Hour Numbers
+            ctx.fillStyle = '#163300';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            for (let i = 0; i < 24; i++) {
+                const angle = (i / 24 * 2 * Math.PI) - (0.5 * Math.PI);
+                const isAnchorHour = i % 6 === 0; 
+                
+                // Tick marks (Increased length and thickness)
+                ctx.beginPath();
+                ctx.lineWidth = isAnchorHour ? 8 : 5; 
+                const tickLength = isAnchorHour ? 36 : 20; 
+                ctx.moveTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+                ctx.lineTo(cx + Math.cos(angle) * (r - tickLength), cy + Math.sin(angle) * (r - tickLength));
+                ctx.strokeStyle = '#163300';
+                ctx.stroke();
+
+                // Number Placement
+                const numberDistance = r - (bezelWidth / 2);
+                const nx = cx + Math.cos(angle) * numberDistance;
+                const ny = cy + Math.sin(angle) * numberDistance;
+                
+                let displayNum = i % 12;
+                if (displayNum === 0) displayNum = 12;
+                
+                ctx.font = '600 32px Inter';
+                
+                let labelText = displayNum.toString();
+                if (i === 0) labelText = "12 AM";
+               
+                else if (i === 12) labelText = "12 PM";
+              
+                
+                ctx.fillText(labelText, nx, ny);
+            }
+        }
+
+        function renderUI() {
+            const list = document.getElementById('activityList');
+            list.innerHTML = '';
+            
+            activities.forEach((act, i) => {
+                const item = document.createElement('div');
+                item.className = 'group relative flex flex-col gap-3 bg-wise-bg p-4 rounded-xl border border-transparent hover:border-wise-border transition-colors';
+                
+                item.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <input type="text" class="bg-transparent border-none text-base font-bold text-wise-dark placeholder-wise-muted focus:outline-none w-full" placeholder="Activity name..." value="${act.label}" oninput="update(${i}, 'label', this.value)">
+                        <button onclick="removeActivity(${i})" class="text-wise-muted hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity p-1">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-[1fr_1fr_44px] gap-2 items-end">
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] font-bold text-wise-muted uppercase tracking-wider">Start</label>
+                            <input type="time" class="wise-input" value="${act.start}" oninput="update(${i}, 'start', this.value)">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] font-bold text-wise-muted uppercase tracking-wider">End</label>
+                            <input type="time" class="wise-input" value="${act.end}" oninput="update(${i}, 'end', this.value)">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] font-bold text-wise-muted uppercase tracking-wider">Color</label>
+                            <input type="color" value="${act.color}" oninput="update(${i}, 'color', this.value)">
+                        </div>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+            
+            calculateTotalHours();
+            drawClock();
+        }
+
+        function update(index, prop, value) {
+            activities[index][prop] = value;
+            calculateTotalHours();
+            drawClock();
+        }
+
+        function addActivity() {
+            activities.push({ start: '12:00', end: '13:00', color: '#9FE870', label: 'New Task' });
+            renderUI();
+            
+            const list = document.getElementById('activityList');
+            setTimeout(() => list.scrollTop = list.scrollHeight, 50);
+        }
+
+        function removeActivity(index) {
+            activities.splice(index, 1);
+            renderUI();
+        }
+
+        function exportClock() {
+            const link = document.createElement('a');
+            link.download = 'wise-planner.png';
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+        }
+
+        loadTemplate();
+        window.addEventListener('resize', drawClock);
+    </script>
+</body>
+</html>
