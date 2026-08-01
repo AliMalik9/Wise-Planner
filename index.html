@@ -1,392 +1,899 @@
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wise Daily Planner</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <script>
-        tailwind.config = {
-            darkMode: 'class', 
-            theme: {
-                extend: {
-                    colors: {
-                        wise: {
-                            green: '#9FE870',     
-                            dark: '#163300',      
-                            bg: '#F2F5F7',        
-                            border: '#E2E6E8',
-                            muted: '#5D7067'
-                        },
-                        dark: {
-                            bg: '#0F1115',       
-                            surface: '#1E2025',  
-                            border: '#2C3038',   
-                            text: '#F2F5F7',     
-                            muted: '#8A94A6'     
-                        }
-                    },
-                    fontFamily: { sans: ['Inter', 'sans-serif'] }
-                }
-            }
-        }
-    </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Clock</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <style>
-        body { transition: background-color 0.3s ease, color 0.3s ease; }
-        
-        .wise-input {
-            width: 100%;
-            border-radius: 8px;
-            padding: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            transition: all 0.2s ease;
-            outline: none;
-        }
-        
-        html:not(.dark) .wise-input {
-            background-color: #ffffff;
-            border: 1px solid theme('colors.wise.border');
-            color: theme('colors.wise.dark');
-        }
-        html:not(.dark) .wise-input:focus { border-color: theme('colors.wise.dark'); box-shadow: 0 0 0 1px theme('colors.wise.dark'); }
-        
-        html.dark .wise-input {
-            background-color: theme('colors.dark.surface');
-            border: 1px solid theme('colors.dark.border');
-            color: theme('colors.dark.text');
-            color-scheme: dark; 
-        }
-        html.dark .wise-input:focus { border-color: theme('colors.wise.green'); box-shadow: 0 0 0 1px theme('colors.wise.green'); }
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        ink: '#0E0E10',
+        paper: '#FFFFFF',
+        mist: '#F5F5F6',
+        line: '#E7E7E9',
+        accent: '#5B7CFF',
+        dline: '#272C35',
+        dsurf: '#111419',
+        dbg: '#080A0D'
+      },
+      fontFamily: { sans: ['Inter', 'sans-serif'] },
+      borderRadius: { '4xl': '1.75rem' }
+    }
+  }
+}
+</script>
 
-        input[type="color"] {
-            -webkit-appearance: none;
-            border: none;
-            width: 100%;
-            height: 36px;
-            border-radius: 8px;
-            cursor: pointer;
-            padding: 0;
-            background: none;
-        }
-        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-        html:not(.dark) input[type="color"]::-webkit-color-swatch { border: 1px solid theme('colors.wise.border'); border-radius: 8px; }
-        html.dark input[type="color"]::-webkit-color-swatch { border: 1px solid theme('colors.dark.border'); border-radius: 8px; }
+<style>
+  body { transition: background-color .3s ease, color .3s ease; font-feature-settings: "cv11", "ss01"; }
+  #clockCanvas { touch-action: none; }
 
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        html:not(.dark) ::-webkit-scrollbar-thumb { background: theme('colors.wise.border'); border-radius: 10px; }
-        html.dark ::-webkit-scrollbar-thumb { background: theme('colors.dark.border'); border-radius: 10px; }
-        
-        /* Glass effect for floating buttons */
-        .glass-btn {
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-        }
-    </style>
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(128,128,128,.3); border-radius: 10px; }
+
+  @keyframes rise { from { opacity:0; transform: translateY(5px);} to { opacity:1; transform:none;} }
+  .card-anim { animation: rise .22s ease both; }
+  @keyframes popIn { from { opacity:0; transform: scale(.97) translateY(4px);} to { opacity:1; transform:none;} }
+  .pop-anim { animation: popIn .15s ease both; }
+  @media (prefers-reduced-motion: reduce) { .card-anim, .pop-anim { animation: none; } }
+
+  .time-btn {
+    width: 100%; border-radius: 9999px; padding: 9px 12px;
+    font-size: 13px; font-weight: 700; text-align: center;
+    font-variant-numeric: tabular-nums;
+    background: #FFFFFF; color: #0E0E10; border: 1px solid #E7E7E9;
+    transition: border-color .15s ease, background .15s ease, color .15s ease; cursor: pointer;
+  }
+  .time-btn:hover { border-color: #0E0E10; }
+  .dark .time-btn { background: #181C22; color: #F7F8FA; border-color: #2A303A; }
+  .dark .time-btn:hover { border-color: #667085; background: #1D222A; }
+  .time-btn.active { background: #5B7CFF; border-color: #5B7CFF; color: #fff; }
+
+  .step-btn {
+    width: 38px; height: 38px; border-radius: 9999px;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 19px; font-weight: 600; line-height: 1;
+    background: #F5F5F6; color:#0E0E10; transition: background .12s ease, color .12s ease, transform .12s ease; user-select:none;
+  }
+  .step-btn:hover { background:#5B7CFF; color:#fff; }
+  .step-btn:active { transform: scale(.92); }
+  .dark .step-btn { background:#242A33; color:#F7F8FA; }
+  .dark .step-btn:hover { background:#5B7CFF; }
+
+  .shade-dot { width: 22px; height: 22px; border-radius: 9999px; cursor: pointer;
+    border: 2px solid transparent; transition: transform .12s ease, border-color .12s ease; }
+  .shade-dot:hover { transform: scale(1.15); }
+  .shade-dot.on { border-color: #5B7CFF; }
+
+  .rainbow {
+    background: conic-gradient(#f43f5e,#f59e0b,#84cc16,#06b6d4,#6366f1,#d946ef,#f43f5e);
+  }
+
+  .icon-btn { padding: 8px; border-radius: 9999px; transition: background .15s ease, opacity .15s ease; }
+  .icon-btn:hover { background: rgba(128,128,128,.12); }
+  .icon-btn:disabled { opacity: .22; pointer-events: none; }
+</style>
 </head>
-<body class="flex flex-col lg:flex-row h-screen overflow-hidden antialiased bg-wise-bg dark:bg-dark-bg text-wise-dark dark:text-dark-text">
 
-    <aside class="w-full lg:w-[360px] bg-white dark:bg-dark-surface border-r border-wise-border dark:border-dark-border flex flex-col h-full z-20 shadow-sm shrink-0 transition-colors duration-300">
-        
-        <div class="px-6 pt-8 pb-4 shrink-0">
-            <div class="flex justify-between items-start">
-                <div>
-                    <h1 class="text-2xl font-extrabold tracking-tight">Daily Planner</h1>
-                    <p class="text-wise-muted dark:text-dark-muted text-sm mt-1 font-medium">Full Day, 12-Hour Format</p>
-                </div>
-                <button onclick="toggleTheme()" class="p-2 rounded-lg bg-wise-bg dark:bg-dark-bg text-wise-dark dark:text-dark-text hover:opacity-80 transition-opacity" title="Toggle Theme">
-                    <svg id="themeIconLight" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                    <svg id="themeIconDark" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
-                </button>
-            </div>
-            
-            <div class="flex gap-2 mt-5">
-                <button onclick="loadTemplate()" class="flex-1 text-xs font-bold bg-wise-bg dark:bg-[#252830] dark:text-dark-text text-wise-dark py-2.5 rounded-lg hover:bg-wise-border dark:hover:bg-dark-border transition-colors">Load Template</button>
-                <button onclick="clearAll()" class="flex-1 text-xs font-bold bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 py-2.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors">Clear All</button>
-            </div>
-        </div>
+<body class="flex flex-col lg:flex-row h-screen overflow-hidden antialiased bg-mist dark:bg-dbg text-ink dark:text-white font-sans">
 
-        <div id="activityList" class="flex-1 min-h-0 overflow-y-auto px-6 flex flex-col gap-4 pb-6 pt-1">
-            </div>
+<!-- ==================== SIDEBAR ==================== -->
+<aside class="w-full lg:w-[372px] bg-paper dark:bg-dsurf border-r border-line dark:border-dline flex flex-col h-full z-20 shrink-0 transition-colors duration-300">
 
-        <div class="p-6 border-t border-wise-border dark:border-dark-border bg-white dark:bg-dark-surface flex flex-col gap-4 shrink-0 transition-colors duration-300 relative z-10">
-            <div class="flex justify-between items-center">
-                <span class="text-xs font-bold text-wise-muted dark:text-dark-muted uppercase tracking-wider">Total Time</span>
-                <span id="totalHours" class="text-sm font-extrabold">0 / 24 hrs</span>
-            </div>
-            
-            <button onclick="addActivity()" class="w-full bg-wise-green text-[#163300] font-bold py-3.5 rounded-xl hover:bg-[#8CE159] active:scale-[0.98] transition-all flex justify-center items-center gap-2">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                Add activity
-            </button>
-        </div>
-    </aside>
+  <div class="px-6 pt-7 pb-4 shrink-0">
+    <div class="flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-accent"></span>
+        <h1 class="text-[19px] font-bold tracking-tight">Day Clock</h1>
+      </div>
+      <div class="flex items-center gap-0.5">
+        <!-- undo -->
+        <button onclick="undo()" id="undoBtn" class="icon-btn" title="Undo · Ctrl+Z">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.87 8.12H13.5c2.9 0 5.25 2.28 5.25 5.1 0 2.81-2.35 5.1-5.25 5.1H8.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.4 11.06 6.15 8.12 9.4 5.19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <!-- redo -->
+        <button onclick="redo()" id="redoBtn" class="icon-btn" title="Redo · Ctrl+Shift+Z">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M17.13 8.12H10.5c-2.9 0-5.25 2.28-5.25 5.1 0 2.81 2.35 5.1 5.25 5.1h5.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m14.6 11.06 3.25-2.94-3.25-2.93" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <!-- theme -->
+        <button onclick="toggleTheme()" class="icon-btn" title="Theme">
+          <svg id="iconSun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.25" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v1.5M12 19.5V21M21 12h-1.5M4.5 12H3m15.36-6.36-1.06 1.06M6.7 17.3l-1.06 1.06m12.72 0-1.06-1.06M6.7 6.7 5.64 5.64" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg id="iconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M20.5 14.08A8.55 8.55 0 0 1 9.92 3.5 8.56 8.56 0 1 0 20.5 14.08Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
 
-    <main class="flex-1 flex items-center justify-center p-4 lg:p-8 relative overflow-hidden transition-colors duration-300">
-        <div class="absolute top-6 right-6 z-20">
-            <button onclick="exportClock()" class="glass-btn flex items-center gap-2 px-5 py-2.5 bg-white/80 dark:bg-dark-surface/80 border border-wise-border dark:border-dark-border rounded-xl shadow-sm hover:shadow-md transition-all text-wise-dark dark:text-dark-text font-bold text-sm active:scale-[0.98]">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                Export image
-            </button>
-        </div>
+    <div class="flex gap-2 mt-5">
+      <button onclick="saveClock()" class="flex-1 text-xs font-semibold border border-line dark:border-dline py-2.5 rounded-full hover:border-ink dark:hover:border-white transition-colors">Save locally</button>
+      <button id="deleteSavedBtn" onclick="deleteSavedClock()" class="flex-1 text-xs font-semibold text-black/45 dark:text-white/45 border border-line dark:border-dline py-2.5 rounded-full hover:border-red-500 hover:text-red-500 transition-colors">Delete saved</button>
+    </div>
+    <div id="storageStatus" class="mt-2 text-[10px] font-medium text-black/35 dark:text-white/35 text-center min-h-[15px]">Saved automatically on this device</div>
+  </div>
 
-        <div class="absolute inset-0 bg-[radial-gradient(#E2E6E8_1px,transparent_1px)] dark:bg-[radial-gradient(#2C3038_1px,transparent_1px)] [background-size:24px_24px] opacity-60"></div>
-        
-        <div class="relative w-full h-full max-h-[90vh] flex items-center justify-center">
-            <canvas id="clockCanvas" width="1600" height="1600" class="w-auto h-auto max-w-full max-h-full object-contain drop-shadow-2xl dark:drop-shadow-[0_25px_25px_rgba(0,0,0,0.5)]"></canvas>
-        </div>
-    </main>
+  <!-- Activity cards -->
+  <div id="activityList" class="flex-1 min-h-0 overflow-y-auto px-6 flex flex-col gap-3 pb-6 pt-1"></div>
 
-    <script>
-        const canvas = document.getElementById('clockCanvas');
-        const ctx = canvas.getContext('2d');
-        
-        let activities = [];
-        let isDarkMode = false; 
+  <!-- Primary action -->
+  <div class="px-6 py-5 border-t border-line dark:border-dline shrink-0">
+    <button onclick="addActivity()" class="w-full bg-accent text-white font-bold py-3.5 rounded-full hover:brightness-110 active:scale-[0.98] transition-all flex justify-center items-center gap-2">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 5.5v13M5.5 12h13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Add activity
+    </button>
+  </div>
+</aside>
 
-        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            isDarkMode = true;
-            document.documentElement.classList.add('dark');
-        }
+<!-- ==================== CANVAS AREA ==================== -->
+<main class="flex-1 flex items-center justify-center p-4 lg:p-8 relative overflow-hidden">
+  <div class="absolute top-6 right-6 z-20">
+    <button onclick="exportClock()" class="flex items-center gap-2 px-5 py-2.5 bg-paper dark:bg-dsurf border border-line dark:border-dline rounded-full hover:border-ink dark:hover:border-white transition-colors font-semibold text-[13px] active:scale-[0.98]">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3.5v10m0 0 3.5-3.6M12 13.5 8.5 9.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      Export
+    </button>
+  </div>
 
-        function toggleTheme() {
-            isDarkMode = !isDarkMode;
-            if (isDarkMode) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-            drawClock(); 
-        }
+  <div class="relative w-full h-full max-h-[92vh] flex items-center justify-center">
+    <canvas id="clockCanvas" width="1600" height="1600" class="w-auto h-auto max-w-full max-h-full object-contain"></canvas>
+  </div>
+</main>
 
-        function timeToFloat(timeStr) {
-            if (!timeStr) return 0;
-            const [h, m] = timeStr.split(':');
-            return parseInt(h) + (parseInt(m) / 60);
-        }
+<!-- ==================== TIME PICKER ==================== -->
+<div id="picker" class="hidden fixed z-50 w-[240px] bg-paper dark:bg-[#14181E] border border-line dark:border-dline rounded-4xl shadow-xl p-5 pop-anim">
+  <div class="text-center font-bold text-[26px] tracking-tight tabular-nums mb-4" id="pkDisplay">9:00<span class="text-sm opacity-35 ml-1">AM</span></div>
 
-        function loadTemplate() {
-            activities = [
-                { start: '22:00', end: '06:30', color: '#5D7067', label: 'Sleep' },
-                { start: '09:00', end: '12:30', color: '#9FE870', label: 'Deep Work' },
-                { start: '14:00', end: '17:00', color: '#163300', label: 'Projects' }
-            ];
-            renderUI();
-        }
+  <div class="flex items-center justify-between mb-3">
+    <span class="text-[10px] font-semibold uppercase tracking-widest text-black/35 dark:text-white/35">Hour</span>
+    <div class="flex items-center gap-2.5">
+      <button class="step-btn" onpointerdown="stepStart(event,'h',-1)">−</button>
+      <span id="pkHour" class="font-bold text-lg w-8 text-center tabular-nums">9</span>
+      <button class="step-btn" onpointerdown="stepStart(event,'h',1)">+</button>
+    </div>
+  </div>
 
-        function clearAll() {
-            activities = [];
-            renderUI();
-        }
+  <div class="flex items-center justify-between mb-4">
+    <span class="text-[10px] font-semibold uppercase tracking-widest text-black/35 dark:text-white/35">Min</span>
+    <div class="flex items-center gap-2.5">
+      <button class="step-btn" onpointerdown="stepStart(event,'m',-1)">−</button>
+      <span id="pkMin" class="font-bold text-lg w-8 text-center tabular-nums">00</span>
+      <button class="step-btn" onpointerdown="stepStart(event,'m',1)">+</button>
+    </div>
+  </div>
 
-        function calculateTotalHours() {
-            let total = 0;
-            activities.forEach(a => {
-                let s = timeToFloat(a.start);
-                let e = timeToFloat(a.end);
-                let duration = e - s;
-                if (duration < 0) duration += 24; 
-                total += duration;
-            });
-            
-            const totalHoursEl = document.getElementById('totalHours');
-            totalHoursEl.innerText = `${total.toFixed(1)} / 24 hrs`;
-            
-            if (total > 24) {
-                totalHoursEl.style.color = '#E52A2A'; 
-            } else {
-                totalHoursEl.style.color = isDarkMode ? '#F2F5F7' : '#163300';
-            }
-        }
+  <div class="flex bg-mist dark:bg-[#222831] rounded-full p-1 mb-4">
+    <button id="pkAM" onclick="pickerAP('AM')" class="flex-1 text-xs font-bold py-2 rounded-full transition-all">AM</button>
+    <button id="pkPM" onclick="pickerAP('PM')" class="flex-1 text-xs font-bold py-2 rounded-full transition-all">PM</button>
+  </div>
 
-        function drawClock() {
-            const cx = canvas.width / 2;
-            const cy = canvas.height / 2;
-            const r = 750; 
-            const bezelWidth = 120; 
-            const sliceRadius = r - bezelWidth;
+  <div class="flex gap-2">
+    <button onclick="pickerNow()" class="flex-1 text-xs font-semibold py-2.5 rounded-full border border-line dark:border-dline hover:border-ink dark:hover:border-white transition-colors">Now</button>
+    <button onclick="closePicker(true)" class="flex-1 text-xs font-bold py-2.5 rounded-full bg-accent text-white hover:brightness-110 transition-all">Done</button>
+  </div>
+</div>
 
-            const clockBgColor = isDarkMode ? '#1E2025' : '#ffffff';
-            const strokeColor = isDarkMode ? '#F2F5F7' : '#163300';
+<script>
+/* ================================================================
+   DAY CLOCK — quiet monochrome, one cobalt accent
+   drag slices · custom picker · undo/redo · keyboard
+   ================================================================ */
 
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+const canvas = document.getElementById('clockCanvas');
+const ctx = canvas.getContext('2d');
 
-            // 1. Base Clock Face
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-            ctx.fillStyle = clockBgColor;
-            ctx.fill();
+const CX = canvas.width / 2, CY = canvas.height / 2;
+const R = 750, BEZEL = 110;
+const SLICE_R = R - BEZEL;
 
-            // 2. Draw Activity Slices
-            activities.forEach(act => {
-                let startFloat = timeToFloat(act.start);
-                let endFloat = timeToFloat(act.end);
-                
-                let duration = endFloat - startFloat;
-                if (duration < 0) duration += 24;
+const ACCENT = '#5B7CFF';
+const STORAGE_KEY = 'day-clock-state-v1';
+const PRESETS = ['#141820', '#4C5563', '#8993A3', '#D8DCE3', ACCENT];
 
-                let startAngle = (startFloat / 24) * 2 * Math.PI - (0.5 * Math.PI);
-                let endAngle = startAngle + (duration / 24) * 2 * Math.PI;
+let activities = [];
+let isDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+if (isDarkMode) document.documentElement.classList.add('dark');
 
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.arc(cx, cy, sliceRadius, startAngle, endAngle);
-                ctx.fillStyle = act.color;
-                ctx.fill();
+const SNAP = 0.25;
+let drag = null, hover = null, dragPos = null, selected = null;
 
-                // Draw Labels
-                ctx.save();
-                const midAngle = startAngle + ((endAngle - startAngle) / 2);
-                const dist = sliceRadius * 0.65; 
-                
-                ctx.translate(cx + Math.cos(midAngle) * dist, cy + Math.sin(midAngle) * dist);
-                
-                let rotAngle = midAngle;
-                let normalizedAngle = ((rotAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-                if (normalizedAngle > Math.PI/2 && normalizedAngle < 3*Math.PI/2) {
-                    rotAngle += Math.PI;
-                }
-                ctx.rotate(rotAngle); 
-                
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                
-                const hex = act.color.replace('#', '');
-                const rVal = parseInt(hex.substr(0, 2), 16);
-                const gVal = parseInt(hex.substr(2, 2), 16);
-                const bVal = parseInt(hex.substr(4, 2), 16);
-                const yiq = ((rVal * 299) + (gVal * 587) + (bVal * 114)) / 1000;
-                ctx.fillStyle = (yiq >= 128) ? '#163300' : '#ffffff';
+/* ---------------- time helpers ---------------- */
+const timeToFloat = t => { if (!t) return 0; const [h, m] = t.split(':'); return (+h) + (+m) / 60; };
+const floatToTime = f => {
+  f = ((f % 24) + 24) % 24;
+  let h = Math.floor(f), m = Math.round((f - h) * 60);
+  if (m === 60) { m = 0; h = (h + 1) % 24; }
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+};
+const fmt12 = f => {
+  f = ((f % 24) + 24) % 24;
+  let h = Math.floor(f), m = Math.round((f - h) * 60);
+  if (m === 60) { m = 0; h = (h + 1) % 24; }
+  const ap = h >= 12 ? 'PM' : 'AM';
+  let hh = h % 12; if (hh === 0) hh = 12;
+  return `${hh}:${String(m).padStart(2,'0')} ${ap}`;
+};
+const durationOf = a => { let d = timeToFloat(a.end) - timeToFloat(a.start); if (d <= 0) d += 24; return d; };
+const circDist = (a, b) => { const d = Math.abs(a - b) % 24; return Math.min(d, 24 - d); };
+const inSpan = (h, s, d) => { let x = h - s; x = ((x % 24) + 24) % 24; return x < d; };
+const snap = h => ((Math.round(h / SNAP) * SNAP) % 24 + 24) % 24;
+const fmtDur = d => {
+  const h = Math.floor(d + 1e-9), m = Math.round((d - h) * 60);
+  if (h && m) return `${h}h ${m}m`;
+  if (h) return `${h}h`;
+  return `${m}m`;
+};
+const nowFloat = () => { const n = new Date(); return n.getHours() + n.getMinutes()/60 + n.getSeconds()/3600; };
 
-                ctx.font = '800 42px Inter, sans-serif';
-                ctx.fillText(act.label, 0, 0);
-                ctx.restore();
-            });
+/* ---------------- history ---------------- */
+let history = [], hIdx = -1;
+function commit() {
+  const state = JSON.stringify(activities);
+  if (history[hIdx] !== state) {
+    history = history.slice(0, hIdx + 1);
+    history.push(state);
+    if (history.length > 60) history.shift();
+    hIdx = history.length - 1;
+    updateHistoryBtns();
+  }
+  persistClock();
+}
+function undo() { if (hIdx > 0) { hIdx--; activities = JSON.parse(history[hIdx]); selected = null; persistClock(); renderUI(); updateHistoryBtns(); } }
+function redo() { if (hIdx < history.length - 1) { hIdx++; activities = JSON.parse(history[hIdx]); selected = null; persistClock(); renderUI(); updateHistoryBtns(); } }
+function updateHistoryBtns() {
+  document.getElementById('undoBtn').disabled = hIdx <= 0;
+  document.getElementById('redoBtn').disabled = hIdx >= history.length - 1;
+}
 
-            // 3. Inner Border
-            ctx.beginPath();
-            ctx.arc(cx, cy, sliceRadius, 0, 2 * Math.PI);
-            ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = 4;
-            ctx.stroke();
+/* ---------------- analytics ---------------- */
+function getIntervals() {
+  const segs = [];
+  activities.forEach((a, i) => {
+    const s = timeToFloat(a.start), d = durationOf(a);
+    if (s + d <= 24) segs.push([s, s + d, i]);
+    else { segs.push([s, 24, i]); segs.push([0, s + d - 24, i]); }
+  });
+  return segs.sort((x, y) => x[0] - y[0]);
+}
+function computeConflicts() {
+  const segs = getIntervals();
+  const bad = new Set();
+  for (let i = 0; i < segs.length; i++)
+    for (let j = i + 1; j < segs.length; j++)
+      if (segs[j][0] < segs[i][1] - 1e-9 && segs[i][2] !== segs[j][2]) { bad.add(segs[i][2]); bad.add(segs[j][2]); }
+  return bad;
+}
+function computeFreeGaps() {
+  const segs = getIntervals();
+  if (!segs.length) return [[0, 24]];
+  const merged = [];
+  segs.forEach(([s, e]) => {
+    if (merged.length && s <= merged[merged.length-1][1] + 1e-9) merged[merged.length-1][1] = Math.max(merged[merged.length-1][1], e);
+    else merged.push([s, e]);
+  });
+  const gaps = [];
+  let cursor = 0;
+  merged.forEach(([s, e]) => { if (s - cursor > 1e-6) gaps.push([cursor, s]); cursor = Math.max(cursor, e); });
+  if (24 - cursor > 1e-6) gaps.push([cursor, 24]);
+  if (gaps.length > 1 && gaps[0][0] === 0 && gaps[gaps.length-1][1] === 24) {
+    const first = gaps.shift(), last = gaps.pop();
+    gaps.push([last[0], 24 + first[1]]);
+  }
+  return gaps;
+}
 
-            // 4. Outer Border
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-            ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = 12;
-            ctx.stroke();
+/* ---------------- drawing ---------------- */
+const angleOfHour = h => (h / 24) * 2 * Math.PI - Math.PI / 2;
+function contrastText(hexColor) {
+  const hex = hexColor.replace('#','');
+  const r = parseInt(hex.substr(0,2),16), g = parseInt(hex.substr(2,2),16), b = parseInt(hex.substr(4,2),16);
+  return ((r*299 + g*587 + b*114) / 1000) >= 140 ? '#0E0E10' : '#ffffff';
+}
+function slicePath(s, d) {
+  const a0 = angleOfHour(s), a1 = a0 + (d/24)*2*Math.PI;
+  ctx.beginPath();
+  ctx.moveTo(CX, CY);
+  ctx.arc(CX, CY, SLICE_R, a0, a1);
+  ctx.closePath();
+  return [a0, a1];
+}
 
-            // 5. Ticks & 12-Hour Numbers
-            ctx.fillStyle = strokeColor;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            
-            for (let i = 0; i < 24; i++) {
-                const angle = (i / 24 * 2 * Math.PI) - (0.5 * Math.PI);
-                const isAnchorHour = i % 6 === 0; 
-                
-                // Tick marks
-                ctx.beginPath();
-                ctx.lineWidth = isAnchorHour ? 8 : 5; 
-                const tickLength = isAnchorHour ? 36 : 20; 
-                ctx.moveTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
-                ctx.lineTo(cx + Math.cos(angle) * (r - tickLength), cy + Math.sin(angle) * (r - tickLength));
-                ctx.strokeStyle = strokeColor;
-                ctx.stroke();
+function drawClock() {
+  const bg = isDarkMode ? '#111419' : '#ffffff';
+  const stroke = isDarkMode ? '#F7F8FA' : '#0E0E10';
+  const soft = isDarkMode ? 'rgba(247,248,250,0.42)' : 'rgba(14,14,16,0.35)';
+  const faint = isDarkMode ? 'rgba(247,248,250,0.075)' : 'rgba(14,14,16,0.06)';
+  const conflicts = computeConflicts();
 
-                // Number Placement
-                const numberDistance = r - (bezelWidth / 2);
-                const nx = cx + Math.cos(angle) * numberDistance;
-                const ny = cy + Math.sin(angle) * numberDistance;
-                
-                let displayNum = i % 12;
-                if (displayNum === 0) displayNum = 12;
-                
-                ctx.font = '600 32px Inter';
-                
-                let labelText = displayNum.toString();
-                if (i === 0) labelText = "12 AM";
-                else if (i === 12) labelText = "12 PM";
-                
-                ctx.fillText(labelText, nx, ny);
-            }
-        }
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        function renderUI() {
-            const list = document.getElementById('activityList');
-            list.innerHTML = '';
-            
-            activities.forEach((act, i) => {
-                const item = document.createElement('div');
-                // Added shrink-0 here to enforce rigid bounds on cards
-                item.className = 'group relative flex flex-col shrink-0 gap-3 bg-wise-bg dark:bg-[#121316] p-4 rounded-xl border border-transparent hover:border-wise-border dark:hover:border-dark-border transition-colors';
-                
-                item.innerHTML = `
-                    <div class="flex justify-between items-center">
-                        <input type="text" class="bg-transparent border-none text-base font-bold text-wise-dark dark:text-dark-text placeholder-wise-muted dark:placeholder-dark-muted focus:outline-none w-full" placeholder="Activity name..." value="${act.label}" oninput="update(${i}, 'label', this.value)">
-                        <button onclick="removeActivity(${i})" class="text-wise-muted dark:text-dark-muted hover:text-red-500 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity p-1">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                        </button>
-                    </div>
-                    
-                    <div class="grid grid-cols-[1fr_1fr_44px] gap-2 items-end">
-                        <div class="flex flex-col gap-1">
-                            <label class="text-[10px] font-bold text-wise-muted dark:text-dark-muted uppercase tracking-wider">Start</label>
-                            <input type="time" class="wise-input" value="${act.start}" oninput="update(${i}, 'start', this.value)">
-                        </div>
-                        <div class="flex flex-col gap-1">
-                            <label class="text-[10px] font-bold text-wise-muted dark:text-dark-muted uppercase tracking-wider">End</label>
-                            <input type="time" class="wise-input" value="${act.end}" oninput="update(${i}, 'end', this.value)">
-                        </div>
-                        <div class="flex flex-col gap-1">
-                            <label class="text-[10px] font-bold text-wise-muted dark:text-dark-muted uppercase tracking-wider">Color</label>
-                            <input type="color" value="${act.color}" oninput="update(${i}, 'color', this.value)">
-                        </div>
-                    </div>
-                `;
-                list.appendChild(item);
-            });
-            
-            calculateTotalHours();
-            drawClock();
-        }
+  // face
+  ctx.beginPath(); ctx.arc(CX, CY, R, 0, 2*Math.PI); ctx.fillStyle = bg; ctx.fill();
 
-        function update(index, prop, value) {
-            activities[index][prop] = value;
-            calculateTotalHours();
-            drawClock();
-        }
+  // faint hour spokes (kept away from the center so it stays clean)
+  ctx.strokeStyle = faint; ctx.lineWidth = 2;
+  for (let i = 0; i < 24; i++) {
+    const a = angleOfHour(i);
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(a)*SLICE_R*0.55, CY + Math.sin(a)*SLICE_R*0.55);
+    ctx.lineTo(CX + Math.cos(a)*SLICE_R, CY + Math.sin(a)*SLICE_R);
+    ctx.stroke();
+  }
 
-        function addActivity() {
-            activities.push({ start: '12:00', end: '13:00', color: '#9FE870', label: 'New Task' });
-            renderUI();
-            
-            const list = document.getElementById('activityList');
-            setTimeout(() => list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' }), 50);
-        }
+  // slices
+  activities.forEach((act, i) => {
+    const s = timeToFloat(act.start), d = durationOf(act);
+    const [a0, a1] = slicePath(s, d);
 
-        function removeActivity(index) {
-            activities.splice(index, 1);
-            renderUI();
-        }
+    ctx.fillStyle = act.color;
+    ctx.fill();
+    ctx.strokeStyle = bg; ctx.lineWidth = 7; ctx.stroke();   // hairline gaps
 
-        function exportClock() {
-            const link = document.createElement('a');
-            const mode = isDarkMode ? 'dark' : 'light';
-            link.download = `wise-planner-${mode}.png`;
-            link.href = canvas.toDataURL('image/png', 1.0);
-            link.click();
-        }
+    if (conflicts.has(i)) {
+      ctx.save(); slicePath(s, d); ctx.clip();
+      ctx.strokeStyle = contrastText(act.color) === '#ffffff' ? 'rgba(255,255,255,0.35)' : 'rgba(14,14,16,0.3)';
+      ctx.lineWidth = 5;
+      for (let x = -canvas.width; x < canvas.width*2; x += 42) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + canvas.height, canvas.height); ctx.stroke();
+      }
+      ctx.restore();
+    }
 
-        // Init
-        loadTemplate();
-        window.addEventListener('resize', drawClock);
-    </script>
+    if (selected === i) {
+      slicePath(s, d);
+      ctx.strokeStyle = ACCENT; ctx.lineWidth = 10;
+      ctx.stroke();
+    }
+
+    // label
+    const mid = a0 + (a1 - a0)/2;
+    const dist = SLICE_R * 0.62;
+    ctx.save();
+    ctx.translate(CX + Math.cos(mid)*dist, CY + Math.sin(mid)*dist);
+    let rot = mid;
+    const norm = ((rot % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+    if (norm > Math.PI/2 && norm < 3*Math.PI/2) rot += Math.PI;
+    ctx.rotate(rot);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = contrastText(act.color);
+    if (d >= 1.2) {
+      ctx.font = '700 42px Inter, sans-serif';
+      ctx.fillText(act.label, 0, -18);
+      ctx.globalAlpha = 0.55;
+      ctx.font = '500 28px Inter, sans-serif';
+      ctx.fillText(fmtDur(d), 0, 28);
+      ctx.globalAlpha = 1;
+    } else if (d >= 0.5) {
+      ctx.font = '700 32px Inter, sans-serif';
+      ctx.fillText(act.label, 0, 0);
+    }
+    ctx.restore();
+  });
+
+  // edge handle
+  const focus = drag || hover;
+  if (focus && focus.mode !== 'move' && activities[focus.index]) {
+    const act = activities[focus.index];
+    const h = focus.mode === 'start' ? timeToFloat(act.start) : (timeToFloat(act.start) + durationOf(act));
+    const a = angleOfHour(h);
+    const hx = CX + Math.cos(a) * (SLICE_R * 0.62);
+    const hy = CY + Math.sin(a) * (SLICE_R * 0.62);
+    ctx.beginPath(); ctx.arc(hx, hy, 24, 0, 2*Math.PI);
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = 7; ctx.strokeStyle = ACCENT; ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx, hy, 8, 0, 2*Math.PI); ctx.fillStyle = ACCENT; ctx.fill();
+  }
+
+  // rings
+  ctx.beginPath(); ctx.arc(CX, CY, SLICE_R, 0, 2*Math.PI); ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(CX, CY, R, 0, 2*Math.PI); ctx.strokeStyle = stroke; ctx.lineWidth = 8; ctx.stroke();
+
+  // ticks + every hour number (24-hour clock)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 24; i++) {
+    const a = angleOfHour(i);
+    const major = i % 3 === 0;
+    ctx.beginPath();
+    ctx.lineWidth = major ? 5 : 2.5;
+    const len = major ? 26 : 14;
+    ctx.moveTo(CX + Math.cos(a)*R, CY + Math.sin(a)*R);
+    ctx.lineTo(CX + Math.cos(a)*(R-len), CY + Math.sin(a)*(R-len));
+    ctx.strokeStyle = major ? stroke : soft;
+    ctx.stroke();
+
+    const nd = R - BEZEL/2 - 7;
+    const label = i === 0 ? '24' : String(i);
+    ctx.fillStyle = major ? stroke : soft;
+    ctx.font = `${major ? '700' : '600'} ${major ? 30 : 24}px Inter`;
+    ctx.fillText(label, CX + Math.cos(a)*nd, CY + Math.sin(a)*nd);
+  }
+
+  drawDragTooltip(stroke, bg);
+}
+
+function drawDragTooltip(stroke, bg) {
+  if (!drag || !dragPos || !activities[drag.index]) return;
+  const a = activities[drag.index];
+  const text = `${fmt12(timeToFloat(a.start))} – ${fmt12(timeToFloat(a.end))} · ${fmtDur(durationOf(a))}`;
+  ctx.font = '700 30px Inter, sans-serif';
+  const w = ctx.measureText(text).width + 52;
+  const h = 62;
+  let x = dragPos.x - w/2, y = dragPos.y - 104;
+  x = Math.max(20, Math.min(canvas.width - w - 20, x));
+  y = Math.max(20, y);
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(x, y, w, h, 31) : ctx.rect(x, y, w, h);
+  ctx.fillStyle = stroke; ctx.fill();
+  ctx.fillStyle = bg;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + w/2, y + h/2 + 1);
+}
+
+/* ---------------- direct manipulation ---------------- */
+function pointerInfo(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+  const dx = x - CX, dy = y - CY;
+  let ang = Math.atan2(dy, dx) + Math.PI/2;
+  if (ang < 0) ang += 2*Math.PI;
+  return { hour: (ang / (2*Math.PI)) * 24, dist: Math.hypot(dx, dy), x, y };
+}
+
+function hitTest(hour, dist) {
+  if (dist < 40 || dist > SLICE_R + 30) return null;   // tiny dead zone at the exact center
+  const EDGE = 0.45;
+  let best = null;
+  activities.forEach((a, i) => {
+    const s = timeToFloat(a.start), d = durationOf(a), e = (s + d) % 24;
+    const ds = circDist(hour, s), de = circDist(hour, e);
+    if (ds < EDGE && (!best || ds < best.d)) best = { index: i, mode: 'start', d: ds };
+    if (de < EDGE && (!best || de < best.d)) best = { index: i, mode: 'end', d: de };
+  });
+  if (best) return best;
+  for (let i = activities.length - 1; i >= 0; i--) {
+    const a = activities[i];
+    if (inSpan(hour, timeToFloat(a.start), durationOf(a))) return { index: i, mode: 'move', d: 0 };
+  }
+  return null;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  closePicker(true);
+  const { hour, dist, x, y } = pointerInfo(e);
+  const hit = hitTest(hour, dist);
+  if (!hit) { setSelected(null); drawClock(); return; }
+  const a = activities[hit.index];
+  drag = { ...hit, grabOffset: ((hour - timeToFloat(a.start)) % 24 + 24) % 24, moved: false };
+  dragPos = { x, y };
+  setSelected(hit.index);
+  canvas.setPointerCapture(e.pointerId);
+  drawClock();
+});
+
+canvas.addEventListener('pointermove', e => {
+  const { hour, dist, x, y } = pointerInfo(e);
+
+  if (!drag) {
+    const hit = hitTest(hour, dist);
+    const changed = JSON.stringify(hit) !== JSON.stringify(hover);
+    hover = hit;
+    canvas.style.cursor = hit ? (hit.mode === 'move' ? 'grab' : 'ew-resize') : 'default';
+    if (changed) drawClock();
+    return;
+  }
+
+  dragPos = { x, y };
+  const a = activities[drag.index];
+  const s = timeToFloat(a.start), d = durationOf(a);
+
+  if (drag.mode === 'move') {
+    const ns = snap(hour - drag.grabOffset);
+    if (floatToTime(ns) !== a.start) drag.moved = true;
+    a.start = floatToTime(ns);
+    a.end = floatToTime(ns + d);
+  } else if (drag.mode === 'start') {
+    const ns = snap(hour);
+    const nd = ((timeToFloat(a.end) - ns) % 24 + 24) % 24;
+    if (nd < 0.25 || nd > 23.75) return;
+    if (floatToTime(ns) !== a.start) drag.moved = true;
+    a.start = floatToTime(ns);
+  } else {
+    const ne = snap(hour);
+    const nd = ((ne - s) % 24 + 24) % 24;
+    if (nd < 0.25 || nd > 23.75) return;
+    if (floatToTime(ne) !== a.end) drag.moved = true;
+    a.end = floatToTime(ne);
+  }
+  syncCardInputs(drag.index);
+  refreshAnalytics();
+  drawClock();
+});
+
+function endDrag() {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null; dragPos = null;
+  if (moved) commit();
+  renderUI();
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; canvas.style.cursor = 'default'; drawClock(); } });
+
+/* ---------------- keyboard ---------------- */
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea')) return;
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (e.key.toLowerCase() === 'n') { addActivity(); return; }
+  if (selected === null || !activities[selected]) return;
+
+  const a = activities[selected];
+  const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+
+  if (dir) {
+    e.preventDefault();
+    if (e.shiftKey) {
+      const nd = durationOf(a) + dir * SNAP;
+      if (nd < 0.25 || nd > 23.75) return;
+      a.end = floatToTime(timeToFloat(a.start) + nd);
+    } else {
+      const d = durationOf(a);
+      const ns = timeToFloat(a.start) + dir * SNAP;
+      a.start = floatToTime(ns);
+      a.end = floatToTime(ns + d);
+    }
+    commit(); renderUI(); return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeActivity(selected); }
+  if (e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateActivity(selected); }
+});
+
+function setSelected(i) {
+  selected = i;
+  document.querySelectorAll('#activityList [data-index]').forEach(el => {
+    el.classList.toggle('!border-accent', +el.dataset.index === i);
+  });
+  if (i !== null) {
+    const card = document.querySelector(`#activityList [data-index="${i}"]`);
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+/* ---------------- time picker ---------------- */
+let pk = { open: false, index: null, field: null, h12: 9, m: 0, ap: 'AM', trigger: null };
+const pickerEl = document.getElementById('picker');
+let stepTimer = null, stepRepeat = null;
+
+function openPicker(i, field, btn) {
+  closePicker(true);
+  const f = timeToFloat(activities[i][field]);
+  let h = Math.floor(f), m = Math.round((f - h) * 60);
+  pk = { open: true, index: i, field, ap: h >= 12 ? 'PM' : 'AM', h12: (h % 12) === 0 ? 12 : h % 12, m, trigger: btn };
+  btn.classList.add('active');
+
+  pickerEl.classList.remove('hidden');
+  const r = btn.getBoundingClientRect();
+  const pw = 240, ph = pickerEl.offsetHeight || 310;
+  let x = Math.min(Math.max(12, r.left), window.innerWidth - pw - 12);
+  let y = r.bottom + 8;
+  if (y + ph > window.innerHeight - 12) y = Math.max(12, r.top - ph - 8);
+  pickerEl.style.left = x + 'px';
+  pickerEl.style.top = y + 'px';
+  renderPicker();
+}
+
+function renderPicker() {
+  document.getElementById('pkHour').textContent = pk.h12;
+  document.getElementById('pkMin').textContent = String(pk.m).padStart(2, '0');
+  document.getElementById('pkDisplay').innerHTML =
+    `${pk.h12}:${String(pk.m).padStart(2,'0')}<span class="text-sm opacity-35 ml-1">${pk.ap}</span>`;
+  const on = 'flex-1 text-xs font-bold py-2 rounded-full transition-all bg-accent text-white';
+  const off = 'flex-1 text-xs font-bold py-2 rounded-full transition-all opacity-45';
+  document.getElementById('pkAM').className = pk.ap === 'AM' ? on : off;
+  document.getElementById('pkPM').className = pk.ap === 'PM' ? on : off;
+  applyPicker();
+}
+
+function pickerStep(unit, dir) {
+  if (unit === 'h') {
+    pk.h12 += dir;
+    if (pk.h12 > 12) pk.h12 = 1;
+    if (pk.h12 < 1) pk.h12 = 12;
+  } else {
+    pk.m += dir * 5;
+    if (pk.m >= 60) pk.m = 0;
+    if (pk.m < 0) pk.m = 55;
+  }
+  renderPicker();
+}
+
+function stepStart(e, unit, dir) {
+  e.preventDefault();
+  pickerStep(unit, dir);
+  stepTimer = setTimeout(() => { stepRepeat = setInterval(() => pickerStep(unit, dir), 90); }, 380);
+  const stop = () => { clearTimeout(stepTimer); clearInterval(stepRepeat); window.removeEventListener('pointerup', stop); };
+  window.addEventListener('pointerup', stop);
+}
+
+function pickerAP(ap) { pk.ap = ap; renderPicker(); }
+function pickerNow() {
+  const n = new Date();
+  pk.ap = n.getHours() >= 12 ? 'PM' : 'AM';
+  pk.h12 = (n.getHours() % 12) === 0 ? 12 : n.getHours() % 12;
+  pk.m = Math.round(n.getMinutes() / 5) * 5 % 60;
+  renderPicker();
+}
+
+function applyPicker() {
+  if (!pk.open || pk.index === null || !activities[pk.index]) return;
+  let h = pk.h12 % 12;
+  if (pk.ap === 'PM') h += 12;
+  activities[pk.index][pk.field] = floatToTime(h + pk.m / 60);
+  syncCardInputs(pk.index);
+  refreshAnalytics();
+  drawClock();
+}
+
+function closePicker(save) {
+  if (!pk.open) return;
+  if (pk.trigger) pk.trigger.classList.remove('active');
+  pickerEl.classList.add('hidden');
+  pk.open = false;
+  if (save) { commit(); renderUI(); }
+}
+
+document.addEventListener('pointerdown', e => {
+  if (pk.open && !pickerEl.contains(e.target) && !e.target.closest('.time-btn')) closePicker(true);
+});
+
+/* ---------------- sidebar ---------------- */
+function colorRow(i, current) {
+  const dots = PRESETS.map(s =>
+    `<button class="shade-dot ${s.toLowerCase() === current.toLowerCase() ? 'on' : ''}" style="background:${s}" onclick="setColor(${i}, '${s}')"></button>`
+  ).join('');
+  const custom = `
+    <label class="shade-dot rainbow relative overflow-hidden ${PRESETS.some(p => p.toLowerCase() === current.toLowerCase()) ? '' : 'on'}" title="Custom color">
+      <input type="color" value="${current}" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+        oninput="liveColor(${i}, this.value)" onchange="setColor(${i}, this.value)">
+    </label>`;
+  return dots + custom;
+}
+
+function renderUI() {
+  const list = document.getElementById('activityList');
+  const conflicts = computeConflicts();
+  list.innerHTML = '';
+
+  if (!activities.length) {
+    list.innerHTML = `
+      <div class="text-center py-12 border border-dashed border-black/12 dark:border-white/12 rounded-4xl">
+        <div class="font-semibold text-sm opacity-30">A blank day</div>
+        <div class="text-xs font-medium opacity-25 mt-1">Press N to add your first block</div>
+      </div>`;
+  }
+
+  activities.forEach((act, i) => {
+    const item = document.createElement('div');
+    item.className = 'card-anim group relative flex flex-col shrink-0 gap-3 bg-mist dark:bg-[#171B21] p-4 rounded-4xl border transition-colors cursor-pointer '
+      + (selected === i ? 'border-accent' : 'border-transparent hover:border-black/10 dark:hover:border-white/10');
+    item.dataset.index = i;
+    item.onclick = e => { if (!e.target.closest('button, input, label')) { setSelected(i); drawClock(); } };
+
+    item.innerHTML = `
+      <div class="flex justify-between items-center gap-2">
+        <input type="text" class="bg-transparent border-none text-[15px] font-bold placeholder-black/25 dark:placeholder-white/25 focus:outline-none w-full" placeholder="Untitled" value="${act.label.replace(/"/g,'&quot;')}" oninput="update(${i}, 'label', this.value)" onblur="commit()">
+        ${conflicts.has(i) ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 text-accent bg-accent/10">Overlap</span>' : ''}
+        <button onclick="duplicateActivity(${i})" class="opacity-0 group-hover:opacity-35 hover:!opacity-100 transition-opacity p-1 shrink-0" title="Duplicate · D">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="8.5" y="8.5" width="12" height="12" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 5.6a3.5 3.5 0 0 0-3-2.1H7A3.5 3.5 0 0 0 3.5 7v5.5a3.5 3.5 0 0 0 2.1 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+        <button onclick="removeActivity(${i})" class="opacity-0 group-hover:opacity-35 hover:!opacity-100 transition-opacity p-1 shrink-0" title="Delete">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 6.5h15M9.5 3.5h5m-8 3 .54 12.06A2.5 2.5 0 0 0 9.53 21h4.94a2.5 2.5 0 0 0 2.49-2.44L17.5 6.5m-7.5 4v6m4-6v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
+        <button class="time-btn" data-role="startBtn" onclick="openPicker(${i}, 'start', this)">${fmt12(timeToFloat(act.start))}</button>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="opacity-25"><path d="M4 12h16m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button class="time-btn" data-role="endBtn" onclick="openPicker(${i}, 'end', this)">${fmt12(timeToFloat(act.end))}</button>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <div class="flex gap-1.5 items-center">${colorRow(i, act.color)}</div>
+        <span class="text-[11px] font-semibold opacity-35 tabular-nums" data-role="durline">${fmtDur(durationOf(act))}</span>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+
+  refreshAnalytics();
+  drawClock();
+}
+
+function syncCardInputs(i) {
+  const card = document.querySelector(`#activityList [data-index="${i}"]`);
+  if (!card) return;
+  const a = activities[i];
+  card.querySelector('[data-role="startBtn"]').textContent = fmt12(timeToFloat(a.start));
+  card.querySelector('[data-role="endBtn"]').textContent = fmt12(timeToFloat(a.end));
+  card.querySelector('[data-role="durline"]').textContent = fmtDur(durationOf(a));
+}
+
+function refreshAnalytics() {
+  // The compact footer summary was intentionally removed.
+}
+
+/* ---------------- actions ---------------- */
+function update(i, prop, val) {
+  activities[i][prop] = val;
+  refreshAnalytics();
+  drawClock();
+  syncCardInputs(i);
+}
+
+function liveColor(i, hex) {
+  activities[i].color = hex;
+  refreshAnalytics();
+  drawClock();
+}
+function setColor(i, hex) {
+  activities[i].color = hex;
+  commit();
+  renderUI();
+}
+
+function nextColor() {
+  const grays = PRESETS.slice(0, 4);
+  const counts = grays.map(s => activities.filter(a => a.color === s).length);
+  return grays[counts.indexOf(Math.min(...counts))];
+}
+
+function addActivity() {
+  const gaps = computeFreeGaps();
+  let start = 12, dur = 1;
+  if (gaps.length) {
+    const g = gaps.reduce((m, x) => (x[1]-x[0]) > (m[1]-m[0]) ? x : m);
+    start = snap(g[0] % 24);
+    dur = Math.min(1, Math.max(0.5, g[1] - g[0]));
+  }
+  activities.push({ start: floatToTime(start), end: floatToTime(start + dur), color: nextColor(), label: 'New block' });
+  commit();
+  selected = activities.length - 1;
+  renderUI();
+  const list = document.getElementById('activityList');
+  setTimeout(() => list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' }), 60);
+}
+
+function duplicateActivity(i) {
+  const a = activities[i];
+  const d = durationOf(a);
+  const ns = timeToFloat(a.start) + d;
+  activities.splice(i + 1, 0, { ...a, start: floatToTime(ns), end: floatToTime(ns + d) });
+  commit();
+  selected = i + 1;
+  renderUI();
+}
+
+function removeActivity(i) {
+  activities.splice(i, 1);
+  if (selected === i) selected = null;
+  else if (selected > i) selected--;
+  commit();
+  renderUI();
+}
+
+function loadTemplate() {
+  activities = [
+    { start: '22:00', end: '06:30', color: '#141820', label: 'Sleep' },
+    { start: '07:00', end: '08:00', color: '#8993A3', label: 'Gym' },
+    { start: '09:00', end: '12:30', color: '#5B7CFF', label: 'Deep Work' },
+    { start: '13:00', end: '14:00', color: '#D8DCE3', label: 'Lunch' },
+    { start: '14:30', end: '17:30', color: '#4C5563', label: 'Projects' },
+    { start: '19:00', end: '21:00', color: '#8993A3', label: 'Family' }
+  ];
+  selected = null;
+  renderUI();
+}
+
+function setStorageStatus(message) {
+  const el = document.getElementById('storageStatus');
+  if (el) el.textContent = message;
+}
+
+function updateDeleteSavedButton() {
+  const btn = document.getElementById('deleteSavedBtn');
+  if (!btn) return;
+  const hasSaved = localStorage.getItem(STORAGE_KEY) !== null;
+  btn.disabled = !hasSaved;
+  btn.classList.toggle('opacity-35', !hasSaved);
+  btn.classList.toggle('cursor-not-allowed', !hasSaved);
+}
+
+function persistClock(showMessage = false) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      activities,
+      isDarkMode,
+      updatedAt: Date.now()
+    }));
+    updateDeleteSavedButton();
+    if (showMessage) setStorageStatus('Saved locally on this device');
+  } catch (error) {
+    console.error('Unable to save clock:', error);
+    setStorageStatus('Could not save in this browser');
+  }
+}
+
+function saveClock() {
+  persistClock(true);
+}
+
+function loadSavedClock() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || !Array.isArray(saved.activities)) return false;
+    activities = saved.activities;
+    if (typeof saved.isDarkMode === 'boolean') isDarkMode = saved.isDarkMode;
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    setStorageStatus('Loaded your saved clock');
+    return true;
+  } catch (error) {
+    console.error('Unable to load saved clock:', error);
+    localStorage.removeItem(STORAGE_KEY);
+    setStorageStatus('Saved data was invalid and removed');
+    return false;
+  }
+}
+
+function deleteSavedClock() {
+  localStorage.removeItem(STORAGE_KEY);
+  activities = [];
+  selected = null;
+  history = [JSON.stringify(activities)];
+  hIdx = 0;
+  updateHistoryBtns();
+  updateDeleteSavedButton();
+  setStorageStatus('Local save deleted');
+  renderUI();
+}
+
+/* ---------------- theme & export ---------------- */
+function syncThemeIcons() {
+  document.getElementById('iconSun').classList.toggle('hidden', !isDarkMode);
+  document.getElementById('iconMoon').classList.toggle('hidden', isDarkMode);
+}
+
+function toggleTheme() {
+  isDarkMode = !isDarkMode;
+  document.documentElement.classList.toggle('dark', isDarkMode);
+  syncThemeIcons();
+  persistClock();
+  renderUI();
+}
+
+function exportClock() {
+  const link = document.createElement('a');
+  link.download = `day-clock-${isDarkMode ? 'dark' : 'light'}.png`;
+  link.href = canvas.toDataURL('image/png', 1.0);
+  link.click();
+}
+
+/* ---------------- init ---------------- */
+if (!loadSavedClock()) loadTemplate();
+document.documentElement.classList.toggle('dark', isDarkMode);
+syncThemeIcons();
+history = [JSON.stringify(activities)]; hIdx = 0; updateHistoryBtns();
+updateDeleteSavedButton();
+renderUI();
+window.addEventListener('resize', drawClock);
+</script>
 </body>
 </html>
